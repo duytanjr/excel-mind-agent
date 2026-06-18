@@ -1,0 +1,160 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "excelmind-agent"
+version = "0.1.0"
+description = "AI Agent for automated Excel data analysis and report generation in Vietnamese"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    {name = "ExcelMind Team", email = "team@excelmind.com"}
+]
+license = {text = "MIT"}
+keywords = ["excel", "data-analysis", "ai-agent", "langgraph", "groq"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Business/Enterprise",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+
+dependencies = [
+    # Backend & API
+    "fastapi>=0.100.0",
+    "uvicorn[standard]>=0.24.0",
+    "python-dotenv>=1.0.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    
+    # Agent Framework & LLM
+    "langgraph>=0.0.30",
+    "langchain>=0.1.0",
+    "langchain-core>=0.1.20",
+    "langchain-groq>=0.0.1",
+    "langchain-anthropic>=0.1.0",
+    "langchain-openai>=0.1.0",
+    "groq>=0.4.0",
+    
+    # Data Processing
+    "pandas>=2.0.0",
+    "polars>=0.19.0",
+    "openpyxl>=3.0.0",
+    "xlrd>=2.0.0",
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "scikit-learn>=1.3.0",
+    
+    # Visualization
+    "plotly>=5.15.0",
+    "matplotlib>=3.7.0",
+    "seaborn>=0.12.0",
+    
+    # Report Generation
+    "weasyprint>=58.0",
+    "python-docx>=0.8.11",
+    "jinja2>=3.1.0",
+    "reportlab>=4.0.0",
+    
+    # Database & Cache
+    "sqlalchemy>=2.0.0",
+    "psycopg2-binary>=2.9.0",
+    "redis>=5.0.0",
+    
+    # Task Queue
+    "celery>=5.3.0",
+    
+    # Utils
+    "requests>=2.31.0",
+    "aiofiles>=23.2.0",
+    "python-dateutil>=2.8.0",
+    "python-multipart>=0.0.6",
+    "pyjwt>=2.8.0",
+    "email-validator>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.0.0",
+    "httpx>=0.25.0",
+    "ruff>=0.1.0",
+    "black>=23.12.0",
+    "mypy>=1.7.0",
+    "isort>=5.13.0",
+]
+
+test = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.0.0",
+    "httpx>=0.25.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/excelmind/agent"
+Documentation = "https://docs.excelmind.com"
+Repository = "https://github.com/excelmind/agent"
+"Bug Tracker" = "https://github.com/excelmind/agent/issues"
+
+[tool.setuptools]
+packages = ["backend", "frontend"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["backend/tests"]
+python_files = ["test_*.py", "*_test.py"]
+addopts = "--cov=backend/app --cov-report=html --cov-report=term-missing"
+
+[tool.black]
+line-length = 100
+target-version = ['py311', 'py312', 'py313']
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  # directories
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | build
+  | dist
+)/
+'''
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "C",    # flake8-comprehensions
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+]
+ignore = [
+    "E501",  # line too long (handled by black)
+]
+
+[tool.isort]
+profile = "black"
+line_length = 100
+skip_gitignore = true
+known_first_party = ["backend", "frontend"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false

@@ -1,0 +1,63 @@
+# Core Backend & API
+fastapi>=0.100.0
+uvicorn[standard]>=0.24.0
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+python-multipart>=0.0.6
+
+# Agent Framework & LLM Integration
+langgraph>=0.0.30
+langchain>=0.1.0
+langchain-core>=0.1.20
+langchain-groq>=0.0.1
+langchain-anthropic>=0.1.0
+langchain-openai>=0.1.0
+groq>=0.4.0
+
+# Data Processing & Analysis
+pandas>=2.0.0
+polars>=0.19.0
+openpyxl>=3.0.0
+xlrd>=2.0.0
+numpy>=1.24.0
+scipy>=1.10.0
+scikit-learn>=1.3.0
+
+# Data Visualization
+plotly>=5.15.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Report Generation
+weasyprint>=58.0
+python-docx>=0.8.11
+jinja2>=3.1.0
+reportlab>=4.0.0
+
+# Database & Caching
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.0
+redis>=5.0.0
+
+# Async Task Processing
+celery>=5.3.0
+
+# Frontend (Streamlit)
+streamlit>=1.28.0
+
+
+# Utilities
+requests>=2.31.0
+aiofiles>=23.2.0
+python-dateutil>=2.8.0
+httpx>=0.25.0
+
+# Development & Testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-cov>=4.0.0
+ruff>=0.1.0
+black>=23.12.0
+mypy>=1.7.0
+isort>=5.13.0

@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title }}</title>
+    <style>
+        /* Page Layout & Controls */
+        @page {
+            size: A4;
+            margin: 2.5cm 2cm;
+            @bottom-right {
+                content: counter(page);
+                font-family: 'Arial', 'Calibri', sans-serif;
+                font-size: 9pt;
+                color: #94A3B8;
+            }
+            @bottom-left {
+                content: "Báo Cáo Phân Tích ExcelMind Agent AI";
+                font-family: 'Arial', 'Calibri', sans-serif;
+                font-size: 8.5pt;
+                color: #94A3B8;
+            }
+        }
+
+        @page :first {
+            margin: 0;
+            @bottom-right { content: normal; }
+            @bottom-left { content: normal; }
+        }
+
+        /* Core Reset & Styles */
+        body {
+            font-family: 'Arial', 'Calibri', sans-serif;
+            color: #1E293B;
+            line-height: 1.6;
+            font-size: 10.5pt;
+            margin: 0;
+            padding: 0;
+        }
+
+        h1, h2, h3, h4 {
+            font-family: 'Arial', 'Calibri', sans-serif;
+            color: #1E3C72;
+            margin-top: 0;
+        }
+
+        .page-break {
+            page-break-before: always;
+        }
+
+        .no-break {
+            page-break-inside: avoid;
+        }
+
+        /* Cover Page Styling */
+        .cover {
+            height: 297mm;
+            box-sizing: border-box;
+            background: linear-gradient(135deg, #1E3C72 0%, #2A3B5C 100%);
+            color: #FFFFFF;
+            padding: 3cm 2cm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .cover-top {
+            margin-top: 2cm;
+        }
+
+        .cover-subtitle {
+            font-family: inherit;
+            font-size: 14pt;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: #22D3EE;
+            text-transform: uppercase;
+            margin-bottom: 0.5cm;
+        }
+
+        .cover-title {
+            font-family: inherit;
+            font-size: 38pt;
+            font-weight: 700;
+            line-height: 1.2;
+            margin: 0 0 1cm 0;
+        }
+
+        .cover-desc {
+            font-size: 12pt;
+            font-weight: 300;
+            color: #E2E8F0;
+            max-width: 80%;
+            margin-bottom: 2cm;
+            line-height: 1.8;
+        }
+
+        .cover-bottom {
+            margin-top: auto;
+            border-top: 1px solid rgba(226, 232, 240, 0.2);
+            padding-top: 1cm;
+            font-size: 10pt;
+            color: #CBD5E1;
+        }
+
+        .cover-meta-item {
+            margin-bottom: 0.2cm;
+        }
+
+        .cover-meta-item strong {
+            color: #FFFFFF;
+        }
+
+        /* Inner Content Styles */
+        .section-title {
+            font-size: 18pt;
+            font-weight: 700;
+            border-bottom: 2px solid #1E3C72;
+            padding-bottom: 0.3cm;
+            margin-bottom: 0.8cm;
+            margin-top: 1.5cm;
+            color: #1E3C72;
+            text-transform: uppercase;
+        }
+
+        .subsection-title {
+            font-size: 13.5pt;
+            font-weight: 600;
+            margin-top: 1cm;
+            margin-bottom: 0.4cm;
+            color: #475569;
+        }
+
+        p {
+            margin-bottom: 0.5cm;
+            text-align: justify;
+        }
+
+        /* KPI Cards Grid */
+        .kpi-grid {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1cm;
+            gap: 1.5%;
+        }
+
+        .kpi-card {
+            width: 32%;
+            background-color: #F8FAFC;
+            border-radius: 8px;
+            padding: 1.2cm 0.6cm;
+            text-align: center;
+            box-sizing: border-box;
+            border: 1px solid #E2E8F0;
+        }
+
+        .kpi-title {
+            font-size: 8.5pt;
+            font-weight: 600;
+            color: #64748B;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.3cm;
+        }
+
+        .kpi-val {
+            font-family: inherit;
+            font-size: 22pt;
+            font-weight: 700;
+            color: #1E3C72;
+        }
+
+        .kpi-val.green {
+            color: #059669;
+        }
+
+        .kpi-val.red {
+            color: #DC2626;
+        }
+
+        /* Table Styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0.8cm;
+            font-size: 9.5pt;
+        }
+
+        th {
+            background-color: #1E3C72;
+            color: #FFFFFF;
+            font-weight: 600;
+            text-align: left;
+            padding: 0.3cm 0.4cm;
+            font-family: inherit;
+        }
+
+        td {
+            padding: 0.3cm 0.4cm;
+            border-bottom: 1px solid #E2E8F0;
+            color: #334155;
+        }
+
+        tr:nth-child(even) {
+            background-color: #F8FAFC;
+        }
+
+        /* Chart container */
+        .chart-box {
+            text-align: center;
+            margin: 0.8cm 0;
+        }
+
+        .chart-box img {
+            max-width: 85%;
+            height: auto;
+            border-radius: 6px;
+            border: 1px solid #E2E8F0;
+        }
+
+        .chart-caption {
+            font-size: 8.5pt;
+            italic: true;
+            color: #64748B;
+            margin-top: 0.2cm;
+            font-style: italic;
+        }
+
+        /* Callouts / Warnings */
+        .alert-box {
+            background-color: #FEF2F2;
+            border-left: 4px solid #EF4444;
+            padding: 0.4cm 0.5cm;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 0.6cm;
+        }
+
+        .alert-title {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            color: #991B1B;
+            font-size: 11pt;
+            margin-bottom: 0.15cm;
+        }
+
+        .alert-item {
+            margin-bottom: 0.4cm;
+            padding-left: 0.2cm;
+        }
+
+        .alert-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .ai-explanation {
+            background-color: #F0FDF4;
+            border-left: 4px solid #22C55E;
+            padding: 0.3cm 0.4cm;
+            margin-top: 0.2cm;
+            border-radius: 0 4px 4px 0;
+            font-style: italic;
+            font-size: 9.5pt;
+            color: #166534;
+        }
+
+        .ai-explanation strong {
+            color: #14532D;
+            font-style: normal;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Cover Page -->
+    <div class="cover">
+        <div class="cover-top">
+            <div class="cover-subtitle">{{ company_name | upper }}</div>
+            <div class="cover-title">BÁO CÁO PHÂN TÍCH DOANH NGHIỆP<br>{{ reporting_period | upper }}</div>
+            <div class="cover-desc">
+                Hệ thống ExcelMind AI phân tích toàn diện thuộc tính dữ liệu kinh doanh, 
+                phát hiện dị biệt thông minh và đưa ra cảnh báo rủi ro vận hành tự động.
+            </div>
+        </div>
+        <div class="cover-bottom">
+            <div class="cover-meta-item"><strong>Doanh nghiệp:</strong> {{ company_name }}</div>
+            <div class="cover-meta-item"><strong>Kỳ báo cáo:</strong> {{ reporting_period }}</div>
+            <div class="cover-meta-item"><strong>Tệp nguồn dữ liệu:</strong> {{ filename }} ({{ file_size_mb | round(2) }} MB)</div>
+            <div class="cover-meta-item"><strong>Ngày xuất báo cáo:</strong> {{ date }}</div>
+        </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- Section 1: Executive Dashboard -->
+    <div class="section-title">I. TỔNG QUAN CHỈ SỐ DOANH NGHIỆP</div>
+    <p>
+        Báo cáo phân tích tổng hợp hồ sơ chất lượng dữ liệu kỹ thuật của tệp Excel được tải lên. 
+        Mỗi chỉ số KPI cốt lõi đại diện cho trạng thái hiện tại của dữ liệu trước khi nạp vào các mô hình học máy:
+    </p>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">TỔNG SỐ SHEETS</div>
+            <div class="kpi-val">{{ total_sheets }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">ĐIỂM CHẤT LƯỢNG TB</div>
+            <div class="kpi-val green">{{ avg_quality_score }}/100</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">DỊ BIỆT PHÁT HIỆN</div>
+            <div class="kpi-val red">{{ total_outliers }} dòng</div>
+        </div>
+    </div>
+
+    <!-- Section 2: Business Risks & Recommendations -->
+    {% if business_risks %}
+    <div class="page-break"></div>
+    <div class="section-title">II. CẢNH BÁO RỦI RO NGHIỆP VỤ & KHUYẾN NGHỊ</div>
+    <p>
+        Hệ thống Business Analyst AI quét toàn bộ cơ sở dữ liệu và phát hiện các rủi ro vận hành kinh doanh thực tế. 
+        Dưới đây là danh sách các rủi ro phát hiện kèm theo nguyên nhân và khuyến nghị xử lý ngay lập tức:
+    </p>
+
+    {% for risk in business_risks %}
+    <div class="no-break" style="background-color: #FFFBEB; border-left: 5px solid #D97706; padding: 0.4cm 0.5cm; margin-bottom: 0.5cm; border-radius: 4px;">
+        <div style="font-weight: 700; color: #B45309; font-size: 11pt; margin-bottom: 0.15cm;">
+            🚨 {{ risk.category }}: {{ risk.target }}
+        </div>
+        <div style="margin-bottom: 0.15cm; color: #78350F; font-weight: 600; font-size: 10pt;">
+            <strong>Mô tả:</strong> {{ risk.detail }}
+        </div>
+        <div style="margin-bottom: 0.1cm; font-size: 9.5pt; color: #475569; line-height: 1.5;">
+            <strong>💡 Giải thích BA:</strong> {{ risk.explanation }}
+        </div>
+        <div style="margin-bottom: 0.1cm; font-size: 9.5pt; color: #475569; line-height: 1.5;">
+            <strong>🔍 Nguyên nhân giả định:</strong> {{ risk.root_cause }}
+        </div>
+        <div style="font-size: 9.5pt; color: #1E3C72; line-height: 1.5; font-weight: 600;">
+            <strong>✅ Khuyến nghị hành động:</strong> {{ risk.recommendation }}
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <!-- Section 3: Sheets Detailed Profiling -->
+    <div class="page-break"></div>
+    <div class="section-title">III. CẤU TRÚC CHI TIẾT TỪNG SHEET</div>
+    
+    {% for sheet_name, profile in sheets.items() %}
+    <div class="no-break">
+        <div class="subsection-title">Bảng tính: {{ sheet_name }}</div>
+        <p>Thuộc tính kỹ thuật tổng quan và các chỉ số hình dạng bảng tính của sheet:</p>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 40%;">Chỉ số Kỹ thuật</th>
+                    <th style="width: 60%;">Giá trị thực tế</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Số dòng (Rows)</strong></td>
+                    <td>{{ profile.overview.shape.rows | commajoin if profile.overview.shape.rows is string else "{:,}".format(profile.overview.shape.rows) }} dòng</td>
+                </tr>
+                <tr>
+                    <td><strong>Số cột (Columns)</strong></td>
+                    <td>{{ profile.overview.shape.cols }} cột</td>
+                </tr>
+                <tr>
+                    <td><strong>Số lượng dòng trùng lặp</strong></td>
+                    <td>{{ "{:,}".format(profile.overview.duplicate_rows) }} dòng</td>
+                </tr>
+                <tr>
+                    <td><strong>Bộ nhớ RAM sử dụng</strong></td>
+                    <td>{{ "{:,.2f}".format(profile.overview.memory_usage_kb) }} KB</td>
+                </tr>
+                <tr>
+                    <td><strong>Điểm chất lượng dữ liệu</strong></td>
+                    <td><strong>{{ profile.quality_score }}/100</strong></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Static chart if generated -->
+    {% if profile.chart_path %}
+    <div class="chart-box no-break">
+        <img src="{{ profile.chart_path }}" alt="Biểu đồ phân phối">
+        <div class="chart-caption">Biểu đồ: Phân phối và biến thiên chỉ số thuộc tính trong sheet '{{ sheet_name }}'</div>
+    </div>
+    {% endif %}
+
+    <!-- Sheet anomalies / outliers -->
+    {% if profile.anomalies.outliers %}
+    <div class="alert-box no-break">
+        <div class="alert-title">⚠️ Phát hiện dị biệt dữ liệu (Outliers)</div>
+        {% for col, col_meta in profile.anomalies.outliers.items() %}
+        {% if col_meta.count > 0 %}
+        <div class="alert-item">
+            <strong>Cột '{{ col }}':</strong> Có <strong>{{ col_meta.count }}</strong> dòng giá trị bất thường.
+            {% if col_meta.sample_outliers %}
+            Các giá trị bất thường tiêu biểu: <code>{{ col_meta.sample_outliers[:4] | join(', ') }}</code>
+            {% endif %}
+            
+            {% if profile.anomalies.explanations[col] %}
+            <div class="ai-explanation">
+                <strong>💡 Trợ lý AI BA phân tích:</strong> {{ profile.anomalies.explanations[col] }}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if not loop.last %}
+    <div class="page-break"></div>
+    {% endif %}
+    {% endfor %}
+
+    <!-- Section 4: Multi-Sheet Relationships PK/FK -->
+    {% if relationships %}
+    <div class="page-break"></div>
+    <div class="section-title">IV. LIÊN KẾT ĐA CHIỀU (PK/FK RELATIONSHIPS)</div>
+    <p>
+        Bảng chi tiết các thực thể liên kết khóa ngoại (Foreign Key) và khóa chính (Primary Key) 
+        được phát hiện trên toàn bộ các sheets:
+    </p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Từ Bảng (Sheet/Cột FK)</th>
+                <th>Đến Bảng (Sheet/Cột PK)</th>
+                <th style="text-align: center;">Trùng khớp</th>
+                <th>Loại Liên Kết</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for rel in relationships %}
+            <tr>
+                <td><strong>{{ rel.from_sheet }}</strong> (Cột: <code>{{ rel.from_column }}</code>)</td>
+                <td><strong>{{ rel.to_sheet }}</strong> (Cột: <code>{{ rel.to_column }}</code>)</td>
+                <td style="text-align: center; color: #059669; font-weight: 600;">{{ rel.overlap_percentage }}%</td>
+                <td><code>{{ rel.relationship_type }}</code></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+</body>
+</html>

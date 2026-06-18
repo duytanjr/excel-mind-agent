@@ -1,0 +1,118 @@
+version: '3.9'
+
+services:
+  # Backend FastAPI Service
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: excelmind-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=false
+      - ENV=production
+      - DATABASE_URL=postgresql://excelmind:excelmind@postgres:5432/excelmind_db
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER=redis://redis:6379/1
+      - CELERY_BACKEND=redis://redis:6379/2
+    volumes:
+      - ./backend:/app/backend
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - excelmind-network
+    command: >
+      sh -c "
+        alembic upgrade head &&
+        uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+      "
+
+  # Streamlit Frontend Service
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: excelmind-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - STREAMLIT_SERVER_PORT=8501
+      - STREAMLIT_SERVER_ADDRESS=0.0.0.0
+      - API_URL=http://backend:8000
+    volumes:
+      - ./frontend:/app/frontend
+      - ./data:/app/data
+    depends_on:
+      - backend
+    networks:
+      - excelmind-network
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: excelmind-postgres
+    environment:
+      POSTGRES_DB: excelmind_db
+      POSTGRES_USER: excelmind
+      POSTGRES_PASSWORD: excelmind
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - excelmind-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U excelmind"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache & Message Broker
+  redis:
+    image: redis:7-alpine
+    container_name: excelmind-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - excelmind-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: redis-server --appendonly yes
+
+  # Celery Worker (Optional - for background tasks)
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: excelmind-celery-worker
+    environment:
+      - DEBUG=false
+      - CELERY_BROKER=redis://redis:6379/1
+      - CELERY_BACKEND=redis://redis:6379/2
+      - DATABASE_URL=postgresql://excelmind:excelmind@postgres:5432/excelmind_db
+    volumes:
+      - ./backend:/app/backend
+      - ./data:/app/data
+    depends_on:
+      - redis
+      - postgres
+    networks:
+      - excelmind-network
+    command: celery -A backend.app.tasks worker --loglevel=info
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  excelmind-network:
+    driver: bridge
