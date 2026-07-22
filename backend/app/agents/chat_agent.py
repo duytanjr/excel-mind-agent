@@ -1,13 +1,26 @@
 import logging
 import re
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Dict, Any, List, Tuple, Optional, TypedDict
 import pandas as pd
+from langgraph.graph import StateGraph, START, END
+from langchain_core.messages import HumanMessage
 
 from backend.app.config import settings
 from backend.app.tools.sandbox import PandasSandbox
 from backend.app.prompts.chat_prompts import SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
+
+class AgentState(TypedDict):
+    conversation_trace: str
+    sheets: Dict[str, pd.DataFrame]
+    collected_figures: List[Dict[str, Any]]
+    executed_codes: List[str]
+    iteration: int
+    max_iterations: int
+    final_answer: Optional[str]
+    error: Optional[str]
+    next_action: str
 
 class ChatAgent:
     """
@@ -96,6 +109,112 @@ class ChatAgent:
             logger.error(f"Failed to summarize history: {e}")
             return "Đàm thoại về phân tích dữ liệu Excel của người dùng."
 
+    def _build_graph(self):
+        workflow = StateGraph(AgentState)
+        workflow.add_node("reasoning", self._reasoning_node)
+        workflow.add_node("acting", self._acting_node)
+
+        workflow.add_edge(START, "reasoning")
+        workflow.add_conditional_edges(
+            "reasoning",
+            self._router,
+            {
+                "acting": "acting",
+                "reasoning": "reasoning",
+                END: END
+            }
+        )
+        workflow.add_edge("acting", "reasoning")
+        return workflow.compile()
+
+    async def _reasoning_node(self, state: AgentState) -> AgentState:
+        state["iteration"] += 1
+        logger.info(f"ChatAgent LangGraph Loop - Iteration {state['iteration']}")
+
+        try:
+            resp = await self.llm.ainvoke(
+                [HumanMessage(content=state["conversation_trace"])],
+                stop=["Observation:"]
+            )
+            response_text = resp.content.strip()
+            state["conversation_trace"] += f"\n{response_text}"
+        except Exception as e:
+            logger.error(f"Failed to call LLM: {e}")
+            state["error"] = f"Đã xảy ra lỗi khi kết nối với mô hình AI: {str(e)}"
+            state["next_action"] = "end"
+            return state
+
+        if "Action: execute_code" in response_text:
+            state["next_action"] = "act"
+        elif "Final Answer:" in response_text:
+            final_answer_match = re.search(r"Final Answer:\s*(.*)", response_text, re.DOTALL)
+            if final_answer_match:
+                state["final_answer"] = final_answer_match.group(1).strip()
+            else:
+                parts = response_text.split("Final Answer:")
+                state["final_answer"] = parts[-1].strip()
+            state["next_action"] = "end"
+        else:
+            if state["iteration"] >= state["max_iterations"]:
+                state["final_answer"] = (
+                    "Hệ thống đã đạt giới hạn suy nghĩ tối đa. Dưới đây là kết quả tích lũy được:\n"
+                    f"{state['conversation_trace'].split('### LỊCH SỬ TRÒ CHUYỆN:')[-1]}"
+                )
+                state["next_action"] = "end"
+            else:
+                state["conversation_trace"] += "\nThought: Tôi cần đưa ra câu trả lời cuối cùng bằng tiếng Việt (Final Answer) hoặc thực thi code truy vấn dữ liệu (Action: execute_code)."
+                state["next_action"] = "reason"
+
+        return state
+
+    def _router(self, state: AgentState) -> str:
+        if state["next_action"] == "end":
+            return END
+        elif state["next_action"] == "act":
+            return "acting"
+        else:
+            return "reasoning"
+
+    async def _acting_node(self, state: AgentState) -> AgentState:
+        code_matches = list(re.finditer(r"Action Input:\s*```python\n(.*?)\n```", state["conversation_trace"], re.DOTALL))
+        if code_matches:
+            code_match = code_matches[-1]
+            code_to_run = code_match.group(1).strip()
+            logger.info(f"Executing sandbox code:\n{code_to_run}")
+            state["executed_codes"].append(code_to_run)
+
+            exec_result = PandasSandbox.execute(code_to_run, state["sheets"])
+
+            if exec_result["success"]:
+                stdout = exec_result["stdout"]
+                result = exec_result["result"]
+
+                if exec_result["figures"]:
+                    state["collected_figures"].extend(exec_result["figures"])
+
+                output_parts = []
+                if stdout:
+                    output_parts.append(f"[Output Stream]:\n{stdout}")
+                if result is not None:
+                    if isinstance(result, (pd.DataFrame, pd.Series)):
+                        output_parts.append(f"[Returned Value]:\n{result.head(10).to_string()}")
+                    else:
+                        output_parts.append(f"[Returned Value]: {result}")
+
+                if not output_parts:
+                    output_parts.append("Mã chạy thành công nhưng không trả về giá trị biểu thức hay in ra màn hình.")
+
+                observation_str = "\n".join(output_parts)
+            else:
+                observation_str = f"Lỗi: {exec_result['error']}"
+
+            logger.info(f"Sandbox observation output:\n{observation_str}")
+            state["conversation_trace"] += f"\nObservation: {observation_str}"
+        else:
+            state["conversation_trace"] += "\nObservation: Lỗi: Định dạng Action Input không hợp lệ. Vui lòng viết code Python nằm trong khối ```python ... ```."
+
+        return state
+
     async def process(
         self,
         question: str,
@@ -103,27 +222,22 @@ class ChatAgent:
         chat_history: List[Dict[str, str]] = None,
         running_memory: Optional[str] = None,
         max_iterations: int = 5
-    ) -> Tuple[str, List[Any]]:
+    ) -> Tuple[str, List[Any], List[str]]:
         """
-        Processes a user question, executing code in a sandbox as needed,
-        and returns a final conversational answer plus any generated figures.
+        Processes a user question via LangGraph, executing code in a sandbox as needed,
+        and returns a final conversational answer plus any generated figures and code.
         """
         if chat_history is None:
             chat_history = []
 
-        # 1. Generate token-optimized compressed schema info
         schema_desc = self.generate_compressed_schema(sheets)
-        
-        # 2. Build the system instruction and prompt context
         system_instruction = SYSTEM_PROMPT.format(schema_description=schema_desc)
         
-        # 3. Assemble chat history into text context
         history_text = ""
         for msg in chat_history:
             role = "User" if msg["role"] == "user" else "AI"
             history_text += f"{role}: {msg['content']}\n"
 
-        # Initialize conversation trace for the ReAct loop
         memory_context = ""
         if running_memory:
             memory_context = f"### TÓM TẮT BỐI CẢNH ĐÀM THOẠI TRƯỚC ĐÓ:\n{running_memory}\n\n"
@@ -137,11 +251,6 @@ class ChatAgent:
             f"Hãy bắt đầu suy nghĩ và giải quyết yêu cầu trên."
         )
 
-        collected_figures = []
-        executed_codes = []
-        iteration = 0
-
-        # Dry-run check
         if self.llm is None:
             return (
                 "Kính chào anh/chị, hiện tại hệ thống chưa được cấu hình API Key (Groq hoặc OpenAI) "
@@ -150,89 +259,29 @@ class ChatAgent:
                 []
             )
 
-        while iteration < max_iterations:
-            iteration += 1
-            logger.info(f"ChatAgent ReAct Loop - Iteration {iteration}")
+        initial_state = {
+            "conversation_trace": conversation_trace,
+            "sheets": sheets,
+            "collected_figures": [],
+            "executed_codes": [],
+            "iteration": 0,
+            "max_iterations": max_iterations,
+            "final_answer": None,
+            "error": None,
+            "next_action": "reason"
+        }
 
-            # Call the LLM with the complete context
-            try:
-                # We call the Chat LLM using a HumanMessage containing our complete plain text context.
-                from langchain_core.messages import HumanMessage
-                resp = await self.llm.ainvoke([HumanMessage(content=conversation_trace)])
-                response_text = resp.content.strip()
-            except Exception as e:
-                logger.error(f"Failed to call LLM: {e}")
-                return f"Đã xảy ra lỗi khi kết nối với mô hình AI: {str(e)}", [], []
+        graph = self._build_graph()
+        final_state = await graph.ainvoke(initial_state)
 
-            # Append the LLM response to our trace so it retains memory of its intermediate thoughts
-            conversation_trace += f"\n{response_text}"
+        if final_state.get("error"):
+            return final_state["error"], final_state["collected_figures"], final_state["executed_codes"]
 
-            # Check if LLM wants to execute code
-            if "Action: execute_code" in response_text:
-                # Extract code block between Action Input: ```python ... ```
-                code_match = re.search(r"Action Input:\s*```python\n(.*?)\n```", response_text, re.DOTALL)
-                
-                if code_match:
-                    code_to_run = code_match.group(1).strip()
-                    logger.info(f"Executing sandbox code:\n{code_to_run}")
-                    executed_codes.append(code_to_run)
-                    
-                    # Run the code
-                    exec_result = PandasSandbox.execute(code_to_run, sheets)
-                    
-                    # Format observation
-                    if exec_result["success"]:
-                        stdout = exec_result["stdout"]
-                        result = exec_result["result"]
-                        
-                        # Save figures
-                        if exec_result["figures"]:
-                            collected_figures.extend(exec_result["figures"])
-                        
-                        # Build output string
-                        output_parts = []
-                        if stdout:
-                            output_parts.append(f"[Output Stream]:\n{stdout}")
-                        if result is not None:
-                            if isinstance(result, (pd.DataFrame, pd.Series)):
-                                output_parts.append(f"[Returned Value]:\n{result.head(10).to_string()}")
-                            else:
-                                output_parts.append(f"[Returned Value]: {result}")
-                        
-                        if not output_parts:
-                            output_parts.append("Mã chạy thành công nhưng không trả về giá trị biểu thức hay in ra màn hình.")
-                            
-                        observation_str = "\n".join(output_parts)
-                    else:
-                        # Execution failed (contains AST block or Runtime exception)
-                        observation_str = f"Lỗi: {exec_result['error']}"
+        final_answer = final_state.get("final_answer")
+        if not final_answer:
+            final_answer = (
+                "Hệ thống đã đạt giới hạn suy nghĩ tối đa. Dưới đây là kết quả tích lũy được:\n"
+                f"{final_state['conversation_trace'].split('### LỊCH SỬ TRÒ CHUYỆN:')[-1]}"
+            )
 
-                    logger.info(f"Sandbox observation output:\n{observation_str}")
-                    conversation_trace += f"\nObservation: {observation_str}"
-                else:
-                    conversation_trace += "\nObservation: Lỗi: Định dạng Action Input không hợp lệ. Vui lòng viết code Python nằm trong khối ```python ... ```."
-            
-            # Check if LLM has completed with Final Answer
-            elif "Final Answer:" in response_text:
-                # Extract the final answer content
-                final_answer_match = re.search(r"Final Answer:\s*(.*)", response_text, re.DOTALL)
-                if final_answer_match:
-                    return final_answer_match.group(1).strip(), collected_figures, executed_codes
-                else:
-                    # Fallback in case of parsing anomaly
-                    parts = response_text.split("Final Answer:")
-                    return parts[-1].strip(), collected_figures, executed_codes
-            else:
-                if iteration == max_iterations:
-                    return response_text, collected_figures, executed_codes
-                
-                # If LLM didn't call code and didn't write Final Answer, ask it to finalize or query.
-                conversation_trace += "\nThought: Tôi cần đưa ra câu trả lời cuối cùng bằng tiếng Việt (Final Answer) hoặc thực thi code truy vấn dữ liệu (Action: execute_code)."
-
-        # Return whatever trace we accumulated if we exceeded iterations
-        return (
-            "Hệ thống đã đạt giới hạn suy nghĩ tối đa. Dưới đây là kết quả tích lũy được:\n"
-            f"{conversation_trace.split('### LỊCH SỬ TRÒ CHUYỆN:')[-1]}",
-            collected_figures,
-            executed_codes
-        )
+        return final_answer, final_state["collected_figures"], final_state["executed_codes"]

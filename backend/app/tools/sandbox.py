@@ -168,11 +168,13 @@ class PandasSandbox:
             # Retrieve result if last statement was an expression
             result_val = exec_locals.get("_result_val") if has_expr else None
 
-            # Collect any Plotly figures from local variables
+            # Collect any Plotly figures from local variables (deduplicate by object ID)
             figures = []
+            seen_fig_ids = set()
             for name, val in exec_locals.items():
-                if isinstance(val, go.Figure):
+                if isinstance(val, go.Figure) and id(val) not in seen_fig_ids:
                     figures.append(val)
+                    seen_fig_ids.add(id(val))
 
             # Convert numpy/pandas types inside result to python native if possible
             if isinstance(result_val, (pd.DataFrame, pd.Series)):

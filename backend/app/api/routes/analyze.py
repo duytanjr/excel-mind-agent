@@ -224,6 +224,8 @@ async def run_analysis_pipeline(
         db.commit()
         
         results = {
+            "file_name": upload.filename,
+            "file_size_kb": round(upload.file_size_mb * 1024, 2),
             "sheets": sheet_profiles,
             "total_sheets": total_sheets,
             "relationships": relationships,
